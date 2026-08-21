@@ -1,0 +1,2550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>市场行情仪表盘</title>
+<style>
+  :root {
+    --bg: #08080a;
+    --card-bg: rgba(255,255,255,0.04);
+    --card-border: rgba(255,255,255,0.08);
+    --card-hover: rgba(255,255,255,0.07);
+    --text-primary: #f5f5f7;
+    --text-secondary: rgba(235,235,245,0.78);
+    --text-tertiary: rgba(235,235,245,0.6);
+    --up: #ff3b30;
+    --down: #34c759;
+    --gold: #ffd60a;
+    --blue: #0a84ff;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 24px;
+    font-weight: 300;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  /* Header */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  header h1 {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+  }
+  header h1 span { color: var(--gold); }
+  .update-time {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    font-weight: 400;
+  }
+
+  /* Market Hours Bar */
+  .market-bar {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+  .market-card {
+    flex: 1;
+    min-width: 280px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .market-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .market-dot.open {
+    background: var(--down);
+    box-shadow: 0 0 8px rgba(52,199,89,0.5);
+  }
+  .market-dot.open::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 1px solid rgba(52,199,89,0.3);
+    animation: pulse 2s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(0.8); opacity: 1; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+  .market-dot.closed { background: var(--text-tertiary); }
+  .market-info { flex: 1; }
+  .market-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 2px;
+  }
+  .market-hours {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    font-weight: 400;
+  }
+  .market-status {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 6px;
+  }
+  .market-status.open {
+    background: rgba(52,199,89,0.12);
+    color: var(--down);
+  }
+  .market-status.closed {
+    background: rgba(235,235,245,0.06);
+    color: var(--text-tertiary);
+  }
+  .market-clock {
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+
+  /* Section Title */
+  .section-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::before {
+    content: '';
+    width: 3px;
+    height: 14px;
+    border-radius: 2px;
+    background: var(--gold);
+  }
+
+  /* Core Indices Grid */
+  .core-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+
+  .index-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 24px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .index-card:hover {
+    background: var(--card-hover);
+    transform: translateY(-2px);
+  }
+  .index-card .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+  }
+  .index-card .name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+  .index-card .symbol {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+  }
+  .index-card .badge {
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+  }
+  .badge-gold { background: rgba(255,214,10,0.15); color: var(--gold); }
+  .badge-index { background: rgba(0,122,255,0.15); color: var(--blue); }
+
+  .index-card .price {
+    font-size: 32px;
+    font-weight: 200;
+    letter-spacing: -1px;
+    margin-bottom: 6px;
+  }
+  .index-card .change-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .index-card .change-pct {
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .index-card .change-abs {
+    font-size: 13px;
+    color: var(--text-tertiary);
+  }
+  .index-card .stats {
+    display: flex;
+    gap: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--card-border);
+  }
+  .index-card .stat { flex: 1; }
+  .index-card .stat-label {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-bottom: 2px;
+  }
+  .index-card .stat-value {
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+
+  /* Add Bar with Autocomplete */
+  .add-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+  .add-bar input {
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    padding: 10px 16px;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: inherit;
+    font-weight: 300;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .add-bar input::placeholder { color: var(--text-tertiary); }
+  .add-bar input:focus { border-color: rgba(255,214,10,0.3); }
+  .add-bar button {
+    background: rgba(255,214,10,0.12);
+    border: 1px solid rgba(255,214,10,0.2);
+    border-radius: var(--radius-sm);
+    padding: 10px 20px;
+    color: var(--gold);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+  .add-bar button:hover { background: rgba(255,214,10,0.2); }
+
+  /* Autocomplete Dropdown */
+  .autocomplete {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 52px;
+    background: rgba(20,20,22,0.95);
+    backdrop-filter: blur(30px);
+    -webkit-backdrop-filter: blur(30px);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    margin-top: 4px;
+    max-height: 280px;
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+  }
+  .autocomplete.active { display: block; }
+  .autocomplete-item {
+    padding: 10px 16px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--card-border);
+    transition: background 0.15s;
+  }
+  .autocomplete-item:last-child { border-bottom: none; }
+  .autocomplete-item:hover { background: var(--card-hover); }
+  .autocomplete-item .ac-name {
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .autocomplete-item .ac-code {
+    font-size: 12px;
+    color: var(--text-tertiary);
+  }
+  .autocomplete-item .ac-price {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  /* Quick Add Chips */
+  .quick-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .quick-chip {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+  .quick-chip:hover {
+    background: var(--card-hover);
+    border-color: rgba(255,214,10,0.2);
+    color: var(--gold);
+  }
+
+  /* Watchlist Table */
+  .watchlist-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .watchlist-table th {
+    text-align: left;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--card-border);
+  }
+  .watchlist-table th:nth-child(n+4) { text-align: right; }
+  .watchlist-table td {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--card-border);
+    font-size: 14px;
+    font-weight: 300;
+  }
+  .watchlist-table td:nth-child(n+4) { text-align: right; }
+  .watchlist-table tbody tr:hover { background: var(--card-hover); }
+  .watchlist-table .stock-name {
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+  .watchlist-table .stock-code {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+  }
+  .watchlist-table .remove-btn {
+    background: none;
+    border: none;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: all 0.15s;
+  }
+  .watchlist-table .remove-btn:hover {
+    color: var(--up);
+    background: rgba(255,59,48,0.1);
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-tertiary);
+    font-size: 14px;
+  }
+
+  /* Stock Detail Panel */
+  .detail-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    z-index: 900;
+  }
+  .detail-overlay.active { opacity: 1; pointer-events: auto; }
+
+  .detail-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 440px;
+    max-width: 90vw;
+    height: 100vh;
+    background: rgba(20,20,22,0.97);
+    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(40px);
+    border-left: 1px solid var(--card-border);
+    transform: translateX(100%);
+    transition: transform 0.35s cubic-bezier(0.32,0.72,0,1);
+    z-index: 901;
+    overflow-y: auto;
+    padding: 32px;
+  }
+  .detail-panel.active { transform: translateX(0); }
+
+  .detail-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    color: var(--text-secondary);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .detail-close:hover { background: var(--card-hover); color: var(--text-primary); }
+
+  .detail-header { margin-bottom: 28px; padding-right: 44px; }
+  .detail-name { font-size: 24px; font-weight: 600; margin-bottom: 4px; }
+  .detail-symbol { font-size: 13px; color: var(--text-tertiary); }
+
+  .detail-price-block {
+    margin-bottom: 28px;
+    padding: 20px;
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    border: 1px solid var(--card-border);
+  }
+  .detail-price {
+    font-size: 40px;
+    font-weight: 200;
+    letter-spacing: -1.5px;
+    margin-bottom: 8px;
+  }
+  .detail-change {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  .detail-section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 14px;
+    margin-top: 8px;
+  }
+
+  .detail-stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .detail-stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+  }
+  .detail-stat-card .label {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-bottom: 4px;
+  }
+  .detail-stat-card .value {
+    font-size: 18px;
+    font-weight: 400;
+  }
+
+  .detail-range-bar {
+    margin-bottom: 20px;
+  }
+  .detail-range-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-bottom: 8px;
+  }
+  .detail-range-track {
+    position: relative;
+    height: 6px;
+    background: var(--card-border);
+    border-radius: 3px;
+    margin-bottom: 6px;
+  }
+  .detail-range-fill {
+    position: absolute;
+    height: 100%;
+    border-radius: 3px;
+  }
+  .detail-range-dot {
+    position: absolute;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(20,20,22,0.97);
+    box-shadow: 0 0 0 1px var(--card-border);
+  }
+
+  .detail-range-52w { margin-bottom: 28px; }
+  .detail-range-52w .detail-range-track { height: 8px; }
+  .detail-range-52w .detail-range-fill {
+    background: linear-gradient(90deg, rgba(52,199,89,0.3), rgba(255,214,10,0.3), rgba(255,59,48,0.3));
+    border-radius: 4px;
+  }
+
+  .detail-distance {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .detail-distance-card {
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    text-align: center;
+  }
+  .detail-distance-card .label {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-bottom: 4px;
+  }
+  .detail-distance-card .value {
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  .detail-clickable { cursor: pointer; }
+  .index-card { cursor: pointer; }
+  .watchlist-table tbody tr { cursor: pointer; }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    body { padding: 16px; }
+    .core-grid { grid-template-columns: 1fr; }
+    .watchlist-table { display: block; overflow-x: auto; }
+    .index-card .price { font-size: 26px; }
+    .market-card { min-width: 100%; }
+  }
+
+  /* Glow effect for gold card */
+  .gold-glow::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -30%;
+    width: 200px;
+    height: 200px;
+    background: radial-gradient(circle, rgba(255,214,10,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* ========== Tab Navigation ========== */
+  .tab-nav {
+    display: flex;
+    gap: 0;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--card-border);
+  }
+  .tab-btn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 400;
+    padding: 12px 24px;
+    cursor: pointer;
+    font-family: inherit;
+    position: relative;
+    transition: color 0.2s;
+  }
+  .tab-btn:hover { color: var(--text-primary); }
+  .tab-btn.active { color: var(--gold); font-weight: 500; }
+  .tab-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--gold);
+    border-radius: 2px 2px 0 0;
+  }
+  .tab-page { display: none; }
+  .tab-page.active { display: block; }
+
+  /* ========== Daily Picks ========== */
+  .picks-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .picks-date {
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+  .picks-market-bar {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 28px;
+  }
+  .picks-market-chip {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .picks-market-chip .chip-name {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .picks-market-chip .chip-price {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .picks-market-chip .chip-chg {
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .picks-section-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 32px 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .picks-section-title .picks-count {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-tertiary);
+    background: var(--card-bg);
+    padding: 2px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+  }
+  .picks-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 16px;
+  }
+  .pick-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 20px;
+    transition: border-color 0.2s, transform 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .pick-card:hover {
+    border-color: rgba(255,255,255,0.15);
+    transform: translateY(-2px);
+  }
+  .pick-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .pick-card-name {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .pick-card-code {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+  }
+  .pick-tag {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gold);
+    background: rgba(255,214,10,0.1);
+    border: 1px solid rgba(255,214,10,0.2);
+    padding: 3px 10px;
+    border-radius: 12px;
+    white-space: nowrap;
+  }
+  .pick-price-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .pick-price {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .pick-change {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .pick-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .pick-metric {
+    background: rgba(255,255,255,0.03);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .pick-metric-label {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-bottom: 2px;
+  }
+  .pick-metric-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .pick-metric-value.up { color: var(--up); }
+  .pick-metric-value.down { color: var(--down); }
+  .pick-reason {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    font-weight: 300;
+    margin-bottom: 10px;
+  }
+  .pick-risk {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-tertiary);
+    padding: 8px 12px;
+    background: rgba(255,77,79,0.06);
+    border-left: 2px solid rgba(255,77,79,0.4);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+  .pick-risk-label {
+    color: rgba(255,120,120,0.8);
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  .picks-strategy {
+    margin-top: 36px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 24px;
+    overflow-x: auto;
+  }
+  .picks-strategy table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .picks-strategy th {
+    text-align: left;
+    padding: 10px 14px;
+    color: var(--text-tertiary);
+    font-weight: 400;
+    font-size: 12px;
+    border-bottom: 1px solid var(--card-border);
+    white-space: nowrap;
+  }
+  .picks-strategy td {
+    padding: 12px 14px;
+    color: var(--text-secondary);
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-weight: 300;
+    white-space: nowrap;
+  }
+  .picks-strategy td:first-child {
+    font-weight: 600;
+    color: var(--gold);
+  }
+  .picks-strategy tr:last-child td { border-bottom: none; }
+  .picks-update-note {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-top: 24px;
+    padding: 12px;
+    border-top: 1px solid var(--card-border);
+  }
+
+  /* ========== Knowledge Base ========== */
+  .kb-layout {
+    display: flex;
+    gap: 20px;
+    min-height: 500px;
+  }
+  .kb-sidebar {
+    width: 200px;
+    flex-shrink: 0;
+  }
+  .kb-category-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .kb-cat-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 14px;
+    color: var(--text-secondary);
+    transition: all 0.2s;
+    border: 1px solid transparent;
+  }
+  .kb-cat-item:hover {
+    background: var(--card-hover);
+    color: var(--text-primary);
+  }
+  .kb-cat-item.active {
+    background: rgba(255,214,10,0.08);
+    color: var(--gold);
+    border-color: rgba(255,214,10,0.15);
+  }
+  .kb-cat-item .cat-count {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    background: rgba(255,255,255,0.06);
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .kb-cat-item.active .cat-count {
+    background: rgba(255,214,10,0.12);
+    color: var(--gold);
+  }
+  .kb-cat-add {
+    margin-top: 12px;
+    display: flex;
+    gap: 6px;
+  }
+  .kb-cat-add input {
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    color: var(--text-primary);
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+  }
+  .kb-cat-add input::placeholder { color: var(--text-tertiary); }
+  .kb-cat-add button {
+    background: rgba(255,214,10,0.1);
+    border: 1px solid rgba(255,214,10,0.15);
+    border-radius: 8px;
+    padding: 6px 10px;
+    color: var(--gold);
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+  }
+
+  .kb-main { flex: 1; min-width: 0; }
+
+  .kb-toolbar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+  .kb-search {
+    flex: 1;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    padding: 10px 16px;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  .kb-search::placeholder { color: var(--text-tertiary); }
+  .kb-search:focus { border-color: rgba(255,214,10,0.3); }
+  .kb-add-btn {
+    background: rgba(255,214,10,0.12);
+    border: 1px solid rgba(255,214,10,0.2);
+    border-radius: var(--radius-sm);
+    padding: 10px 20px;
+    color: var(--gold);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+  .kb-add-btn:hover { background: rgba(255,214,10,0.2); }
+
+  /* Knowledge Cards */
+  .kb-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .kb-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 20px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    transition: all 0.3s ease;
+    position: relative;
+    cursor: pointer;
+  }
+  .kb-card:hover {
+    background: var(--card-hover);
+    transform: translateY(-2px);
+    border-color: rgba(255,214,10,0.12);
+  }
+  .kb-card .kb-card-cat {
+    font-size: 12px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(10,132,255,0.12);
+    color: var(--blue);
+    display: inline-block;
+    margin-bottom: 10px;
+  }
+  .kb-card .kb-card-title {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    color: var(--text-primary);
+    line-height: 1.4;
+  }
+  .kb-card .kb-card-preview {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    font-weight: 300;
+    max-height: 80px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .kb-card .kb-card-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    padding-top: 10px;
+    border-top: 1px solid var(--card-border);
+  }
+  .kb-card-actions {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .kb-card:hover .kb-card-actions { opacity: 1; }
+  .kb-card-actions button {
+    background: rgba(255,255,255,0.06);
+    border: none;
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+  .kb-card-actions button:hover { background: rgba(255,255,255,0.12); color: var(--text-primary); }
+  .kb-card-actions .del-btn:hover { background: rgba(255,59,48,0.15); color: var(--up); }
+
+  /* Editor (inline) */
+  .kb-editor-body {
+    padding: 8px 0;
+  }
+  .kb-editor-body h3 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+  .kb-form-group { margin-bottom: 16px; }
+  .kb-form-group label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .kb-form-group input,
+  .kb-form-group select,
+  .kb-form-group textarea {
+    width: 100%;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .kb-form-group input:focus,
+  .kb-form-group select:focus,
+  .kb-form-group textarea:focus { border-color: rgba(255,214,10,0.3); }
+  .kb-form-group textarea {
+    min-height: 200px;
+    resize: vertical;
+    line-height: 1.6;
+    font-weight: 300;
+  }
+  .kb-form-hint {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-top: 4px;
+  }
+  .kb-editor-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 24px;
+  }
+  .kb-editor-actions button {
+    padding: 10px 24px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    border: 1px solid var(--card-border);
+    transition: all 0.2s;
+  }
+  .kb-btn-cancel {
+    background: var(--card-bg);
+    color: var(--text-secondary);
+  }
+  .kb-btn-cancel:hover { background: var(--card-hover); }
+  .kb-btn-save {
+    background: rgba(255,214,10,0.12);
+    border-color: rgba(255,214,10,0.2) !important;
+    color: var(--gold);
+  }
+  .kb-btn-save:hover { background: rgba(255,214,10,0.2); }
+
+  /* Detail View (inline) */
+  .kb-detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .kb-back-btn {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-sm);
+    padding: 8px 16px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+  .kb-back-btn:hover {
+    background: var(--card-hover);
+    color: var(--text-primary);
+  }
+  .kb-detail-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .kb-detail-body {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 32px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  .kb-detail-body h2 {
+    font-size: 24px;
+    font-weight: 600;
+    margin: 12px 0 6px;
+    color: var(--text-primary);
+    line-height: 1.3;
+  }
+  .kb-detail-date {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--card-border);
+  }
+  .kb-detail-content {
+    font-size: 14px;
+    line-height: 1.8;
+    font-weight: 300;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .kb-detail-content h1,
+  .kb-detail-content h2,
+  .kb-detail-content h3 {
+    color: var(--text-primary);
+    font-weight: 500;
+    margin: 16px 0 8px;
+  }
+  .kb-detail-content code {
+    background: rgba(255,255,255,0.06);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13px;
+  }
+  .kb-detail-content strong { color: var(--text-primary); font-weight: 500; }
+
+  .kb-empty {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-tertiary);
+  }
+  .kb-empty-icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+    opacity: 0.3;
+  }
+
+  @media (max-width: 768px) {
+    .kb-layout { flex-direction: column; }
+    .kb-sidebar { width: 100%; }
+    .kb-cards { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>市场行情 <span>·</span> 仪表盘</h1>
+    <div class="update-time" id="updateTime">数据加载中...</div>
+  </header>
+
+  <!-- Tab Navigation -->
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('market')">行情看板</button>
+    <button class="tab-btn" onclick="switchTab('picks')">每日推荐</button>
+    <button class="tab-btn" onclick="switchTab('knowledge')">知识库</button>
+  </div>
+
+  <!-- ====== Tab: Market Dashboard ====== -->
+  <div class="tab-page active" id="tab-market">
+    <!-- Market Hours -->
+    <div class="market-bar" id="marketBar"></div>
+
+    <!-- Core Indices -->
+    <div class="section-title">核心市场概览</div>
+    <div class="core-grid" id="coreGrid"></div>
+
+    <!-- Watchlist -->
+    <div class="section-title">自选行情</div>
+
+    <div class="add-bar">
+      <input type="text" id="addInput" placeholder="输入代码或名称搜索（如 AAPL、QQQ、黄金）" autocomplete="off" />
+      <div class="autocomplete" id="autocomplete"></div>
+      <button onclick="addStock()">添加</button>
+    </div>
+
+    <div class="quick-add" id="quickAdd"></div>
+
+    <div id="watchlistContainer">
+      <table class="watchlist-table" id="watchlistTable" style="display:none;">
+        <thead>
+          <tr>
+            <th>名称</th>
+            <th>最新价</th>
+            <th>涨跌额</th>
+            <th>涨跌幅</th>
+            <th>最高</th>
+            <th>最低</th>
+            <th>52周高</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="watchlistBody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyState">
+        自选列表为空，从上方搜索添加或点击下方快捷标签
+      </div>
+    </div>
+  </div>
+
+  <!--     </div>
+  </div>
+</div>
+
+<!-- ====== Stock Detail Panel ====== -->
+<div class="detail-overlay" id="detailOverlay" onclick="closeDetailPanel()"></div>
+<div class="detail-panel" id="detailPanel">
+  <button class="detail-close" onclick="closeDetailPanel()">&times;</button>
+  <div id="detailContent"></div>
+</div>
+
+<!-- ====== Tab: Daily Picks ====== -->
+<div class="tab-page" id="tab-picks">
+  <div class="picks-header">
+    <div class="section-title" style="margin:0;">每日推荐</div>
+    <div class="picks-date" id="picksDate"></div>
+  </div>
+
+  <!-- Market Overview Chips -->
+  <div class="picks-market-bar" id="picksMarketBar"></div>
+
+  <!-- Stock Picks -->
+  <div class="picks-section-title">
+    推荐个股 Top 5 <span class="picks-count">基于估值/动能/位置综合评分</span>
+  </div>
+  <div class="picks-grid" id="picksStocks"></div>
+
+  <!-- ETF Picks -->
+  <div class="picks-section-title">
+    推荐 ETF Top 5 <span class="picks-count">覆盖避险/成长/宽基/行业/收益</span>
+  </div>
+  <div class="picks-grid" id="picksETFs"></div>
+
+  <!-- Strategy -->
+  <div class="picks-section-title">配置建议</div>
+  <div class="picks-strategy">
+    <table>
+      <thead>
+        <tr>
+          <th>策略</th>
+          <th>科技成长</th>
+          <th>避险防御</th>
+          <th>宽基底仓</th>
+          <th>行业主题</th>
+          <th>现金</th>
+        </tr>
+      </thead>
+      <tbody id="picksStrategyBody"></tbody>
+    </table>
+  </div>
+
+  <div class="picks-update-note" id="picksUpdateNote"></div>
+</div>
+
+  <div class="tab-page" id="tab-knowledge">
+    <div class="kb-layout">
+      <!-- Sidebar: Categories -->
+      <div class="kb-sidebar">
+        <div class="section-title" style="font-size:12px;">分类</div>
+        <div class="kb-category-list" id="kbCategoryList"></div>
+        <div class="kb-cat-add">
+          <input type="text" id="kbNewCatInput" placeholder="新建分类..." />
+          <button onclick="addCategory()">+</button>
+        </div>
+      </div>
+
+      <!-- Main: Cards + Detail -->
+      <div class="kb-main">
+        <!-- List View -->
+        <div id="kbListView">
+          <div class="kb-toolbar">
+            <input type="text" class="kb-search" id="kbSearch" placeholder="搜索知识库笔记..." />
+            <button class="kb-add-btn" onclick="openEditor()">+ 新建笔记</button>
+          </div>
+          <div class="kb-cards" id="kbCards"></div>
+          <div class="kb-empty" id="kbEmpty" style="display:none;">
+            <div class="kb-empty-icon">📚</div>
+            <div>知识库为空，点击右上角「新建笔记」开始积累</div>
+          </div>
+        </div>
+
+        <!-- Detail View (inline) -->
+        <div id="kbDetailView" style="display:none;">
+          <div class="kb-detail-header">
+            <button class="kb-back-btn" onclick="closeDetail()">&larr; 返回列表</button>
+            <div class="kb-detail-actions">
+              <button class="kb-btn-cancel" onclick="editCurrentNote()" style="padding:8px 18px;font-size:13px;">编辑</button>
+              <button class="kb-btn-cancel" onclick="deleteCurrentNote()" style="padding:8px 18px;font-size:13px;color:var(--up);">删除</button>
+            </div>
+          </div>
+          <div class="kb-detail-body">
+            <span class="kb-card-cat" id="kbDetailCat"></span>
+            <h2 id="kbDetailTitle"></h2>
+            <div class="kb-detail-date" id="kbDetailDate"></div>
+            <div class="kb-detail-content" id="kbDetailContent"></div>
+          </div>
+        </div>
+        <!-- Editor View (inline) -->
+        <div id="kbEditorView" style="display:none;">
+          <div class="kb-detail-header">
+            <button class="kb-back-btn" onclick="closeEditor()">&larr; 返回列表</button>
+            <div class="kb-detail-actions">
+              <button class="kb-btn-cancel" onclick="closeEditor()" style="padding:8px 18px;font-size:13px;">取消</button>
+              <button class="kb-btn-save" onclick="saveNote()" style="padding:8px 18px;font-size:13px;">保存</button>
+            </div>
+          </div>
+          <div class="kb-editor-body">
+            <h3 id="kbEditorTitle" style="font-size:20px;font-weight:600;margin-bottom:20px;">新建笔记</h3>
+            <div class="kb-form-group">
+              <label>标题</label>
+              <input type="text" id="kbEditTitle" placeholder="例如：黄金避险逻辑" />
+            </div>
+            <div class="kb-form-group">
+              <label>分类</label>
+              <select id="kbEditCategory"></select>
+            </div>
+            <div class="kb-form-group">
+              <label>内容</label>
+              <textarea id="kbEditContent" placeholder="支持 Markdown 格式。&#10;&#10;例如：&#10;## 核心逻辑&#10;黄金与实际利率负相关...&#10;&#10;**关键指标**：`TIPS收益率`、`DXY`"></textarea>
+              <div class="kb-form-hint">支持 Markdown 语法（标题、加粗、代码块等），预览时自动渲染 · Cmd/Ctrl+Enter 快速保存</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== Snapshot Time ==========
+const snapshotTime = "2026-08-21 18:05 (GMT+8)";
+
+// ========== Core Indices ==========
+const coreData = [
+  { name: "COMEX黄金", symbol: "GC · 美元/盎司", badge: "国际金价", badgeClass: "badge-gold", price: 4657.8, currency: "USD", change: 86.4, changePct: 1.89, high: 4659.0, low: 4565.5, week52High: 5626.8, glow: true },
+  { name: "黄金9999", symbol: "Au9999 · 人民币/克", badge: "国内金价", badgeClass: "badge-gold", price: 983.56, currency: "CNY", change: 15.42, changePct: 1.59, high: 986.6, low: 962.0, week52High: 1256.0, glow: true },
+  { name: "标普500指数", symbol: "ES · 美元", badge: "美股大盘", badgeClass: "badge-index", price: 7686.25, currency: "USD", change: 23.75, changePct: 0.31, high: 7690.25, low: 7661.25, week52High: 7838.5, glow: false },
+  { name: "纳斯达克100", symbol: "NQ · 美元", badge: "科技指数", badgeClass: "badge-index", price: 29472.5, currency: "USD", change: 172.0, changePct: 0.59, high: 29482.75, low: 29274.25, week52High: 30968.0, glow: false }
+];
+
+// ========== All Tradable Items ==========
+const allItems = {
+  // US Stocks
+  "usAAPL.OQ": { name: "苹果", symbol: "AAPL", price: 311.30, change: -5.53, changePct: -1.75, high: 320.28, low: 310.65, week52High: 344.26, week52Low: 222.95, currency: "USD" },
+  "usNVDA.OQ": { name: "英伟达", symbol: "NVDA", price: 216.85, change: -0.71, changePct: -0.33, high: 219.86, low: 215.66, week52High: 236.26, week52Low: 163.82, currency: "USD" },
+  "usTSLA.OQ": { name: "特斯拉", symbol: "TSLA", price: 345.13, change: -5.99, changePct: -1.71, high: 347.50, low: 338.96, week52High: 498.83, week52Low: 297.38, currency: "USD" },
+  "usMSFT.OQ": { name: "微软", symbol: "MSFT", price: 481.15, change: -2.25, changePct: -0.47, high: 484.16, low: 479.50, week52High: 549.14, week52Low: 348.54, currency: "USD" },
+  "usGOOGL.OQ": { name: "谷歌-A", symbol: "GOOGL", price: 340.67, change: -4.05, changePct: -1.17, high: 343.90, low: 338.57, week52High: 408.36, week52Low: 198.85, currency: "USD" },
+  "usAMZN.OQ": { name: "亚马逊", symbol: "AMZN", price: 260.11, change: -5.73, changePct: -2.16, high: 263.84, low: 259.52, week52High: 287.20, week52Low: 196.00, currency: "USD" },
+  "usMETA.OQ": { name: "Meta Platforms", symbol: "META", price: 545.83, change: -0.20, changePct: -0.04, high: 549.99, low: 539.31, week52High: 788.19, week52Low: 519.79, currency: "USD" },
+  "usAMD.OQ": { name: "超威半导体", symbol: "AMD", price: 469.46, change: 3.04, changePct: 0.65, high: 475.53, low: 460.27, week52High: 584.73, week52Low: 149.22, currency: "USD" },
+  "usNFLX.OQ": { name: "奈飞", symbol: "NFLX", price: 80.14, change: -0.08, changePct: -0.10, high: 81.08, low: 79.59, week52High: 126.71, week52Low: 65.08, currency: "USD" },
+  "usINTC.OQ": { name: "英特尔", symbol: "INTC", price: 92.13, change: -0.67, changePct: -0.72, high: 92.68, low: 89.85, week52High: 142.35, week52Low: 22.78, currency: "USD" },
+  // US ETFs
+  "usSPY.OQ": { name: "标普500ETF-SPDR", symbol: "SPY", price: 762.60, change: -6.46, changePct: -0.84, high: 768.15, low: 762.04, week52High: 779.37, week52Low: 626.87, currency: "USD" },
+  "usQQQ.OQ": { name: "纳指100ETF-Invesco", symbol: "QQQ", price: 710.93, change: -5.15, changePct: -0.72, high: 714.94, low: 708.52, week52High: 747.83, week52Low: 554.99, currency: "USD" },
+  "usGLD.OQ": { name: "黄金ETF-SPDR", symbol: "GLD", price: 415.26, change: 1.42, changePct: 0.34, high: 416.45, low: 409.82, week52High: 509.70, week52Low: 306.43, currency: "USD" },
+  "usVOO.OQ": { name: "标普500ETF-Vanguard", symbol: "VOO", price: 701.01, change: -5.90, changePct: -0.83, high: 706.08, low: 700.47, week52High: 716.39, week52Low: 575.86, currency: "USD" },
+  "usIWM.OQ": { name: "罗素2000ETF-iShares", symbol: "IWM", price: 297.67, change: -4.05, changePct: -1.34, high: 300.04, low: 297.04, week52High: 305.18, week52Low: 221.48, currency: "USD" },
+  "usARKK.OQ": { name: "创新主动ETF-ARK", symbol: "ARKK", price: 83.27, change: -0.04, changePct: -0.05, high: 84.00, low: 82.54, week52High: 92.65, week52Low: 62.95, currency: "USD" },
+  // Futures / Indices
+  "fuGC": { name: "COMEX黄金期货", symbol: "GC", price: 4657.8, change: 86.4, changePct: 1.89, high: 4659, low: 4565.5, week52High: 5626.8, week52Low: 3362.8, currency: "USD" },
+  "fuES": { name: "标普500期货", symbol: "ES", price: 7686.25, change: 23.75, changePct: 0.31, high: 7690.25, low: 7661.25, week52High: 7838.5, week52Low: 6353.25, currency: "USD" },
+  "fuNQ": { name: "纳斯达克100期货", symbol: "NQ", price: 29472.5, change: 172, changePct: 0.59, high: 29482.75, low: 29274.25, week52High: 30968, week52Low: 22961.5, currency: "USD" },
+  "spAU9999": { name: "黄金9999", symbol: "Au9999", price: 983.56, change: 15.42, changePct: 1.59, high: 986.6, low: 962, week52High: 1256, week52Low: 756.4, currency: "CNY" },
+};
+
+// Quick add chips
+const quickAddItems = [
+  { code: "usAAPL.OQ", label: "AAPL 苹果" },
+  { code: "usNVDA.OQ", label: "NVDA 英伟达" },
+  { code: "usTSLA.OQ", label: "TSLA 特斯拉" },
+  { code: "usMSFT.OQ", label: "MSFT 微软" },
+  { code: "usQQQ.OQ", label: "QQQ 纳指ETF" },
+  { code: "usSPY.OQ", label: "SPY 标普ETF" },
+  { code: "usGLD.OQ", label: "GLD 黄金ETF" },
+  { code: "usAMD.OQ", label: "AMD" },
+  { code: "usGOOGL.OQ", label: "GOOGL 谷歌" },
+  { code: "usAMZN.OQ", label: "AMZN 亚马逊" },
+  { code: "usMETA.OQ", label: "META" },
+  { code: "usVOO.OQ", label: "VOO 标普ETF" },
+  { code: "usIWM.OQ", label: "IWM 罗素ETF" },
+  { code: "usARKK.OQ", label: "ARKK" },
+  { code: "usNFLX.OQ", label: "NFLX 奈飞" },
+  { code: "usINTC.OQ", label: "INTC 英特尔" },
+];
+
+// ========== Market Hours ==========
+function getETTime() {
+  const now = new Date();
+  const etStr = now.toLocaleString('en-US', { timeZone: 'America/New_York' });
+  return new Date(etStr);
+}
+
+function getBJTime() {
+  const now = new Date();
+  const bjStr = now.toLocaleString('en-US', { timeZone: 'Asia/Shanghai' });
+  return new Date(bjStr);
+}
+
+function getMarketStatus() {
+  const et = getETTime();
+  const bj = getBJTime();
+  const etDay = et.getDay(); // 0=Sun, 6=Sat
+  const etMinutes = et.getHours() * 60 + et.getMinutes();
+  const bjDay = bj.getDay();
+  const bjMinutes = bj.getHours() * 60 + bj.getMinutes();
+
+  // US Market: Mon-Fri, 9:30-16:00 ET
+  const usWeekday = etDay >= 1 && etDay <= 5;
+  const usOpen = usWeekday && etMinutes >= 570 && etMinutes < 960;
+
+  // US Pre-market: 4:00-9:30 ET
+  const usPreMarket = usWeekday && etMinutes >= 240 && etMinutes < 570;
+
+  // US After-hours: 16:00-20:00 ET
+  const usAfterHours = usWeekday && etMinutes >= 960 && etMinutes < 1200;
+
+  // A-Share: Mon-Fri, 9:30-11:30 & 13:00-15:00 Beijing
+  const cnWeekday = bjDay >= 1 && bjDay <= 5;
+  const cnMorning = cnWeekday && bjMinutes >= 570 && bjMinutes < 690;
+  const cnAfternoon = cnWeekday && bjMinutes >= 780 && bjMinutes < 900;
+  const cnOpen = cnMorning || cnAfternoon;
+
+  return { et, bj, usOpen, usPreMarket, usAfterHours, cnOpen, cnMorning, cnAfternoon };
+}
+
+function renderMarketBar() {
+  const s = getMarketStatus();
+  const etTimeStr = s.et.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const bjTimeStr = s.bj.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+  let usStatus, usStatusClass, usDotClass, usHoursLabel;
+  if (s.usOpen) {
+    usStatus = '交易中'; usStatusClass = 'open'; usDotClass = 'open';
+    usHoursLabel = '常规交易 09:30-16:00 ET';
+  } else if (s.usPreMarket) {
+    usStatus = '盘前'; usStatusClass = 'open'; usDotClass = 'open';
+    usHoursLabel = '盘前交易 04:00-09:30 ET';
+  } else if (s.usAfterHours) {
+    usStatus = '盘后'; usStatusClass = 'open'; usDotClass = 'open';
+    usHoursLabel = '盘后交易 16:00-20:00 ET';
+  } else {
+    usStatus = '休市'; usStatusClass = 'closed'; usDotClass = 'closed';
+    usHoursLabel = '常规 09:30-16:00 ET · 盘前 04:00 · 盘后至 20:00';
+  }
+
+  let cnStatus, cnStatusClass, cnDotClass, cnHoursLabel;
+  if (s.cnOpen) {
+    cnStatus = '交易中'; cnStatusClass = 'open'; cnDotClass = 'open';
+    cnHoursLabel = s.cnMorning ? '上午 09:30-11:30' : '下午 13:00-15:00';
+  } else {
+    cnStatus = '休市'; cnStatusClass = 'closed'; cnDotClass = 'closed';
+    cnHoursLabel = '上午 09:30-11:30 · 下午 13:00-15:00';
+  }
+
+  document.getElementById('marketBar').innerHTML = `
+    <div class="market-card">
+      <div class="market-dot ${usDotClass}"></div>
+      <div class="market-info">
+        <div class="market-name">美股 NYSE / NASDAQ</div>
+        <div class="market-hours">${usHoursLabel}</div>
+        <div class="market-clock">纽约时间 ${etTimeStr} · 北京时间 ${bjTimeStr}</div>
+      </div>
+      <span class="market-status ${usStatusClass}">${usStatus}</span>
+    </div>
+    <div class="market-card">
+      <div class="market-dot ${cnDotClass}"></div>
+      <div class="market-info">
+        <div class="market-name">A股 上交所 / 深交所</div>
+        <div class="market-hours">${cnHoursLabel}</div>
+        <div class="market-clock">北京时间 ${bjTimeStr}</div>
+      </div>
+      <span class="market-status ${cnStatusClass}">${cnStatus}</span>
+    </div>
+  `;
+}
+
+// ========== Formatting ==========
+function formatNum(n) {
+  if (!n) return '--';
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatPrice(n, currency) {
+  if (!n) return '--';
+  const prefix = currency === 'CNY' ? '\u00a5' : '$';
+  return prefix + formatNum(n);
+}
+
+// ========== Render Core ==========
+function renderCore() {
+  document.getElementById('coreGrid').innerHTML = coreData.map((d, i) => {
+    const isUp = d.change >= 0;
+    const cls = isUp ? 'up' : 'down';
+    const arrow = isUp ? '\u25b2' : '\u25bc';
+    return `
+      <div class="index-card ${d.glow ? 'gold-glow' : ''}" onclick="openDetailPanel('core', ${i})">
+        <div class="card-header">
+          <div>
+            <div class="name">${d.name}</div>
+            <div class="symbol">${d.symbol}</div>
+          </div>
+          <span class="badge ${d.badgeClass}">${d.badge}</span>
+        </div>
+        <div class="price">${formatPrice(d.price, d.currency)}</div>
+        <div class="change-row">
+          <span class="change-pct ${cls}">${arrow} ${isUp ? '+' : ''}${d.changePct.toFixed(2)}%</span>
+          <span class="change-abs ${cls}">${isUp ? '+' : ''}${formatNum(d.change)}</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">最高</div><div class="stat-value">${formatNum(d.high)}</div></div>
+          <div class="stat"><div class="stat-label">最低</div><div class="stat-value">${formatNum(d.low)}</div></div>
+          <div class="stat"><div class="stat-label">52周高</div><div class="stat-value">${formatNum(d.week52High)}</div></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ========== Watchlist (localStorage) ==========
+function getWatchlist() {
+  try { return JSON.parse(localStorage.getItem('watchlist') || '[]'); }
+  catch { return []; }
+}
+function saveWatchlist(list) {
+  localStorage.setItem('watchlist', JSON.stringify(list));
+}
+
+function renderWatchlist() {
+  const list = getWatchlist();
+  const tbody = document.getElementById('watchlistBody');
+  const table = document.getElementById('watchlistTable');
+  const empty = document.getElementById('emptyState');
+
+  if (list.length === 0) {
+    table.style.display = 'none';
+    empty.style.display = 'block';
+    return;
+  }
+  table.style.display = '';
+  empty.style.display = 'none';
+
+  tbody.innerHTML = list.map(code => {
+    const item = allItems[code];
+    if (!item) {
+      return `
+        <tr>
+          <td><div class="stock-name">${code}</div><div class="stock-code">等待数据更新</div></td>
+          <td>--</td><td>--</td><td>--</td><td>--</td><td>--</td><td>--</td>
+          <td><button class="remove-btn" onclick="event.stopPropagation();removeStock('${code}')">\u00d7</button></td>
+        </tr>
+      `;
+    }
+    const isUp = item.change >= 0;
+    const cls = isUp ? 'up' : 'down';
+    const arrow = isUp ? '\u25b2' : '\u25bc';
+    return `
+      <tr onclick="openDetailPanel('item', '${code}')">
+        <td><div class="stock-name">${item.name}</div><div class="stock-code">${item.symbol} \u00b7 ${item.currency}</div></td>
+        <td>${formatPrice(item.price, item.currency)}</td>
+        <td class="${cls}">${isUp ? '+' : ''}${formatNum(item.change)}</td>
+        <td class="${cls}">${arrow} ${isUp ? '+' : ''}${item.changePct.toFixed(2)}%</td>
+        <td>${formatNum(item.high)}</td>
+        <td>${formatNum(item.low)}</td>
+        <td>${formatNum(item.week52High)}</td>
+        <td><button class="remove-btn" onclick="event.stopPropagation();removeStock('${code}')">\u00d7</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ========== Quick Add ==========
+function renderQuickAdd() {
+  const current = getWatchlist();
+  document.getElementById('quickAdd').innerHTML = quickAddItems
+    .filter(item => !current.includes(item.code))
+    .map(item => `<span class="quick-chip" onclick="quickAdd('${item.code}')">+ ${item.label}</span>`)
+    .join('');
+}
+
+// ========== Autocomplete ==========
+function searchItems(query) {
+  const q = query.trim().toUpperCase();
+  if (!q) return [];
+  const results = [];
+  for (const [code, item] of Object.entries(allItems)) {
+    if (item.symbol.toUpperCase().includes(q) ||
+        item.name.toUpperCase().includes(q) ||
+        code.toUpperCase().includes(q)) {
+      results.push({ code, ...item });
+    }
+  }
+  return results.slice(0, 8);
+}
+
+function renderAutocomplete(query) {
+  const container = document.getElementById('autocomplete');
+  if (!query.trim()) {
+    container.classList.remove('active');
+    return;
+  }
+  const results = searchItems(query);
+  if (results.length === 0) {
+    container.innerHTML = `<div class="autocomplete-item"><span class="ac-name" style="color:var(--text-tertiary)">未找到匹配，按回车添加自定义代码</span></div>`;
+    container.classList.add('active');
+    return;
+  }
+  container.innerHTML = results.map(r => `
+    <div class="autocomplete-item" onclick="selectItem('${r.code}')">
+      <div>
+        <div class="ac-name">${r.name}</div>
+        <div class="ac-code">${r.symbol} \u00b7 ${r.currency}</div>
+      </div>
+      <div class="ac-price">${formatPrice(r.price, r.currency)}</div>
+    </div>
+  `).join('');
+  container.classList.add('active');
+}
+
+function selectItem(code) {
+  const list = getWatchlist();
+  if (!list.includes(code)) {
+    list.push(code);
+    saveWatchlist(list);
+    renderWatchlist();
+    renderQuickAdd();
+  }
+  document.getElementById('addInput').value = '';
+  document.getElementById('autocomplete').classList.remove('active');
+}
+
+// ========== Add / Remove ==========
+function addStock() {
+  const input = document.getElementById('addInput');
+  const query = input.value.trim();
+  if (!query) return;
+  const q = query.toUpperCase();
+
+  // Try exact match first
+  let found = null;
+  for (const [code, item] of Object.entries(allItems)) {
+    if (code.toUpperCase() === q || item.symbol.toUpperCase() === q || item.name === query) {
+      found = code;
+      break;
+    }
+  }
+  // If not found, allow adding as custom code
+  if (!found) found = q;
+
+  const list = getWatchlist();
+  if (!list.includes(found)) {
+    list.push(found);
+    saveWatchlist(list);
+    renderWatchlist();
+    renderQuickAdd();
+  }
+  input.value = '';
+  document.getElementById('autocomplete').classList.remove('active');
+}
+
+function quickAdd(code) {
+  const list = getWatchlist();
+  if (!list.includes(code)) {
+    list.push(code);
+    saveWatchlist(list);
+    renderWatchlist();
+    renderQuickAdd();
+  }
+}
+
+function removeStock(code) {
+  let list = getWatchlist();
+  list = list.filter(c => c !== code);
+  saveWatchlist(list);
+  renderWatchlist();
+  renderQuickAdd();
+}
+
+// ========== Event Listeners ==========
+const addInput = document.getElementById('addInput');
+addInput.addEventListener('input', e => renderAutocomplete(e.target.value));
+addInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') addStock();
+  if (e.key === 'Escape') document.getElementById('autocomplete').classList.remove('active');
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('.add-bar')) {
+    document.getElementById('autocomplete').classList.remove('active');
+  }
+});
+
+// ========== Init ==========
+document.getElementById('updateTime').textContent = `\u6570\u636e\u66f4\u65b0\u4e8e ${snapshotTime}`;
+renderMarketBar();
+renderCore();
+renderWatchlist();
+renderQuickAdd();
+
+// ========== Stock Detail Panel ==========
+function openDetailPanel(type, key) {
+  let d;
+  if (type === 'core') {
+    const c = coreData[key];
+    d = { name: c.name, symbol: c.symbol, price: c.price, currency: c.currency, change: c.change, changePct: c.changePct, high: c.high, low: c.low, week52High: c.week52High, week52Low: null, badge: c.badge, badgeClass: c.badgeClass };
+  } else {
+    const item = allItems[key];
+    if (!item) return;
+    d = { name: item.name, symbol: item.symbol, price: item.price, currency: item.currency, change: item.change, changePct: item.changePct, high: item.high, low: item.low, week52High: item.week52High, week52Low: item.week52Low, badge: null, badgeClass: null };
+  }
+
+  const isUp = d.change >= 0;
+  const cls = isUp ? 'up' : 'down';
+  const arrow = isUp ? '\u25b2' : '\u25bc';
+
+  // Day range position
+  const dayRange = d.high - d.low;
+  const dayPct = dayRange > 0 ? ((d.price - d.low) / dayRange * 100) : 50;
+
+  // 52-week range
+  const w52Low = d.week52Low || (d.week52High * 0.6);
+  const w52Range = d.week52High - w52Low;
+  const w52Pct = w52Range > 0 ? ((d.price - w52Low) / w52Range * 100) : 50;
+
+  // Distance from 52w high/low
+  const distHigh = ((d.price - d.week52High) / d.week52High * 100);
+  const distLow = d.week52Low ? ((d.price - w52Low) / w52Low * 100) : null;
+
+  const dotColor = isUp ? 'var(--up)' : 'var(--down)';
+
+  let html = `
+    <div class="detail-header">
+      <div class="detail-name">${d.name}</div>
+      <div class="detail-symbol">${d.symbol} \u00b7 ${d.currency}</div>
+    </div>
+
+    <div class="detail-price-block">
+      <div class="detail-price">${formatPrice(d.price, d.currency)}</div>
+      <div class="detail-change">
+        <span class="${cls}">${arrow} ${isUp ? '+' : ''}${d.changePct.toFixed(2)}%</span>
+        <span class="${cls}" style="font-size:14px;font-weight:300;">${isUp ? '+' : ''}${formatNum(d.change)} ${d.currency}</span>
+      </div>
+    </div>
+
+    <div class="detail-section-title">当日行情</div>
+    <div class="detail-stats-grid">
+      <div class="detail-stat-card">
+        <div class="label">日内最高</div>
+        <div class="value">${formatNum(d.high)}</div>
+      </div>
+      <div class="detail-stat-card">
+        <div class="label">日内最低</div>
+        <div class="value">${formatNum(d.low)}</div>
+      </div>
+    </div>
+
+    <div class="detail-range-bar">
+      <div class="detail-range-label">
+        <span>${formatNum(d.low)}</span>
+        <span>当日区间位置 ${dayPct.toFixed(0)}%</span>
+        <span>${formatNum(d.high)}</span>
+      </div>
+      <div class="detail-range-track">
+        <div class="detail-range-fill" style="left:0;width:100%;background:${cls === 'up' ? 'rgba(255,59,48,0.15)' : 'rgba(52,199,89,0.15)'};"></div>
+        <div class="detail-range-dot" style="left:${dayPct}%;background:${dotColor};"></div>
+      </div>
+    </div>
+
+    <div class="detail-section-title">52周区间</div>
+    <div class="detail-stats-grid">
+      <div class="detail-stat-card">
+        <div class="label">52周最高</div>
+        <div class="value">${formatNum(d.week52High)}</div>
+      </div>
+      <div class="detail-stat-card">
+        <div class="label">52周最低</div>
+        <div class="value">${formatNum(w52Low)}</div>
+      </div>
+    </div>
+
+    <div class="detail-range-52w">
+      <div class="detail-range-label">
+        <span>${formatNum(w52Low)}</span>
+        <span>当前处于 ${w52Pct.toFixed(0)}% 位置</span>
+        <span>${formatNum(d.week52High)}</span>
+      </div>
+      <div class="detail-range-track">
+        <div class="detail-range-dot" style="left:${w52Pct}%;background:var(--gold);width:14px;height:14px;"></div>
+      </div>
+    </div>
+
+    <div class="detail-distance">
+      <div class="detail-distance-card">
+        <div class="label">距离52周高</div>
+        <div class="value ${distHigh < 0 ? 'down' : 'up'}">${distHigh >= 0 ? '+' : ''}${distHigh.toFixed(1)}%</div>
+      </div>
+      <div class="detail-distance-card">
+        <div class="label">距离52周低</div>
+        <div class="value ${distLow >= 0 ? 'up' : 'down'}">${distLow >= 0 ? '+' : ''}${distLow.toFixed(1)}%</div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('detailContent').innerHTML = html;
+  document.getElementById('detailOverlay').classList.add('active');
+  document.getElementById('detailPanel').classList.add('active');
+}
+
+function closeDetailPanel() {
+  document.getElementById('detailOverlay').classList.remove('active');
+  document.getElementById('detailPanel').classList.remove('active');
+}
+
+// Esc to close detail panel
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('detailPanel').classList.contains('active')) {
+    closeDetailPanel();
+  }
+});
+
+// Update market status every minute
+setInterval(renderMarketBar, 60000);
+
+// ========== Tab Navigation ==========
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.tab-page').forEach(page => page.classList.remove('active'));
+  if (tab === 'market') {
+    document.querySelectorAll('.tab-btn')[0].classList.add('active');
+    document.getElementById('tab-market').classList.add('active');
+  } else if (tab === 'picks') {
+    document.querySelectorAll('.tab-btn')[1].classList.add('active');
+    document.getElementById('tab-picks').classList.add('active');
+    renderPicks();
+  } else {
+    document.querySelectorAll('.tab-btn')[2].classList.add('active');
+    document.getElementById('tab-knowledge').classList.add('active');
+    // Reset to list view
+    document.getElementById('kbListView').style.display = 'block';
+    document.getElementById('kbDetailView').style.display = 'none';
+    document.getElementById('kbEditorView').style.display = 'none';
+    document.querySelector('.kb-sidebar').style.display = '';
+    kbDetailViewingId = null;
+    kbEditingId = null;
+    renderKnowledgeBase();
+  }
+}
+
+// ========== Daily Picks ==========
+const picksData = {
+  date: '2026-08-21 18:45 (GMT+8)',
+  market: [
+    { name: 'COMEX黄金', price: '$4,647.1', chg: '+1.66%', chgCls: 'up' },
+    { name: '标普500', price: '7,687.25', chg: '+0.32%', chgCls: 'up' },
+    { name: '纳斯达克100', price: '29,476.25', chg: '+0.60%', chgCls: 'up' },
+    { name: '黄金9999', price: '¥983.56', chg: '+1.59%', chgCls: 'up' }
+  ],
+  stocks: [
+    {
+      name: '谷歌-A', code: 'GOOGL', tag: '价值洼地',
+      price: '$340.67', change: '-1.17%', changeCls: 'down',
+      pe: '17.09', pos52w: '67.7%', chg5d: '+7.23%', chg20d: '+7.23%', chgYtd: '+8.98%',
+      reason: 'PE 17 在万亿美元科技股中独此一家，估值严重滞后。当前价距52周高还有20%空间，20日动能转正+7.23%，YTD仅+8.98%大幅跑输大盘（SPY +12.43%），补涨潜力大。AI搜索+云+广告三引擎并进，Gemini模型迭代加速。',
+      risk: '反垄断诉讼不确定性，搜索广告增速放缓。'
+    },
+    {
+      name: 'Meta Platforms', code: 'META', tag: '超跌反弹',
+      price: '$545.83', change: '-0.04%', changeCls: 'down',
+      pe: '20.56', pos52w: '9.7%', chg5d: '-8.26%', chg20d: '-9.94%', chgYtd: '-17.16%',
+      reason: '52周位置仅9.7%，几乎在52周最低点附近，PE却只有20.56——估值与位置严重背离。5日暴跌-8.26%+YTD -17.16%形成超卖，广告业务现金流稳健，Reality Labs长期布局存在期权价值。反弹一触即发。',
+      risk: 'AI投入加大挤压利润率，欧洲监管持续施压。'
+    },
+    {
+      name: '亚马逊', code: 'AMZN', tag: '动能+估值双优',
+      price: '$260.11', change: '-2.16%', changeCls: 'down',
+      pe: '20.93', pos52w: '70.3%', chg5d: '-1.89%', chg20d: '+11.32%', chgYtd: '+12.69%',
+      reason: 'PE 20.93 对于AWS增长引擎来说极具吸引力。20日涨幅+11.32%动能强劲，今日回调-2.16%提供入场窗口。AWS云业务直接受益于AI基础设施建设潮，电商利润率持续优化。距52周高$287还有10%空间。',
+      risk: 'AWS增速若放缓将直接杀估值，电商竞争加剧。'
+    },
+    {
+      name: '迪士尼', code: 'DIS', tag: '消费复苏+估值修复',
+      price: '$107.32', change: '+0.36%', changeCls: 'up',
+      pe: '22.13', pos52w: '59.6%', chg5d: '+2.40%', chg20d: '+15.61%', chgYtd: '-4.95%',
+      reason: '20日暴涨+15.61%形成强反转趋势，但YTD仍-4.95%落后大盘，补涨空间大。PE 22.13合理，流媒体Disney+盈利改善+主题公园消费韧性强+内容pipeline丰富。52周位置59.6%处于中低位，安全边际好。',
+      risk: '传统电视业务衰退，流媒体竞争白热化。'
+    },
+    {
+      name: '英伟达', code: 'NVDA', tag: 'AI核心不可替代',
+      price: '$216.85', change: '-0.33%', changeCls: 'down',
+      pe: '33.21', pos52w: '73.2%', chg5d: '-3.75%', chg20d: '+3.88%', chgYtd: '+16.42%',
+      reason: 'PE 33.21对于AI垄断级龙头属于合理区间。5日回调-3.75%是短线入场窗口，20日仍+3.88%保持上升通道。Blackwell架构新周期+数据中心GPU供不应求+全球AI基建军备竞赛的核心卖铲人。盘前+0.32%显示买盘回归。',
+      risk: 'PE在科技股中偏高，AI capex若放缓将首当其冲。'
+    }
+  ],
+  etfs: [
+    {
+      name: '黄金ETF-SPDR', code: 'GLD', tag: '避险+抗通胀',
+      price: '$415.26', change: '+0.34%', changeCls: 'up',
+      pe: '—', pos52w: '53.5%', chg5d: '+4.09%', chg20d: '+11.77%', chgYtd: '+4.78%',
+      reason: '20日+11.77%趋势如虹，但52周位置仅53.5%，距高点$509.7还有23%空间——涨了不少但远未到顶。降息预期+地缘风险+全球央行购金三重支撑，黄金牛市逻辑未变。GLD是全球最大黄金ETF，流动性极佳。',
+      risk: '若通胀反弹导致降息推迟，短期可能回调。'
+    },
+    {
+      name: '费城半导体ETF', code: 'SOXX', tag: '回调买入',
+      price: '$522.35', change: '+0.52%', changeCls: 'up',
+      pe: '—', pos52w: '68.1%', chg5d: '-5.15%', chg20d: '-5.24%', chgYtd: '+73.64%',
+      reason: 'YTD +73.64%的超级牛市中，5日回调-5.15%提供了难得的入场机会。52周位置68.1%仍有上行空间。半导体是AI基础设施建设的基础层，涵盖NVDA/AMD/AVGO等核心芯片股。今日已止跌反弹+0.52%。',
+      risk: '半导体周期性强，若AI需求不及预期回撤幅度大。'
+    },
+    {
+      name: '标普500 ETF-Vanguard', code: 'VOO', tag: '核心底仓',
+      price: '$701.01', change: '-0.83%', changeCls: 'down',
+      pe: '—', pos52w: '89.1%', chg5d: '-1.95%', chg20d: '+3.30%', chgYtd: '+12.45%',
+      reason: '费用率仅0.03%，全市场最低成本标普500指数基金。YTD +12.45%稳健增长，适合作为投资组合核心底仓长期定投。今日回调-0.83%是加仓机会。长期来看标普500年化回报约10%，无需择时。',
+      risk: '89.1%高位短期有回调压力，但长期持有无忧。'
+    },
+    {
+      name: '美国不动产ETF', code: 'VNQ', tag: '利率敏感+股息',
+      price: '$98.60', change: '-0.01%', changeCls: 'down',
+      pe: '—', pos52w: '80.5%', chg5d: '+0.02%', chg20d: '-0.09%', chgYtd: '+13.61%',
+      reason: 'REITs对降息高度敏感，降息周期中融资成本下降直接提升REITs估值和利润。股息率通常3-4%，适合追求现金流的投资者。YTD +13.61%跑赢大盘，提供与股票低相关的分散化收益。',
+      risk: '若经济衰退导致商业地产空置率上升，REITs承压。'
+    },
+    {
+      name: '罗素2000ETF', code: 'IWM', tag: '小盘轮动',
+      price: '$297.67', change: '-1.34%', changeCls: 'down',
+      pe: '—', pos52w: '91.0%', chg5d: '-1.92%', chg20d: '+1.91%', chgYtd: '+21.43%',
+      reason: 'YTD +21.43%大幅跑赢大盘，小盘股补涨行情明确。降息直接降低小企业融资成本，利好小盘股盈利。今日回调-1.34%是短线入场点。盘前+0.62%显示买盘回归。如突破52周高$305.18将打开新上升空间。',
+      risk: '91%高位追涨风险，小盘股波动大于大盘。'
+    }
+  ],
+  strategy: [
+    { type: '保守型', growth: '15%', defense: '30%（GLD+VNQ）', core: '40%（VOO）', theme: '5%', cash: '10%' },
+    { type: '均衡型', growth: '25%（GOOGL+AMZN）', defense: '20%（GLD）', core: '30%（VOO）', theme: '15%（SOXX）', cash: '10%' },
+    { type: '进取型', growth: '35%（NVDA+META）', defense: '10%（GLD）', core: '20%（VOO）', theme: '25%（SOXX+IWM）', cash: '10%' }
+  ]
+};
+
+function renderPicks() {
+  // Date
+  document.getElementById('picksDate').textContent = '数据更新于 ' + picksData.date;
+
+  // Market chips
+  document.getElementById('picksMarketBar').innerHTML = picksData.market.map(m => `
+    <div class="picks-market-chip">
+      <span class="chip-name">${m.name}</span>
+      <span class="chip-price">${m.price}</span>
+      <span class="chip-chg ${m.chgCls}">${m.chg}</span>
+    </div>
+  `).join('');
+
+  // Stock picks
+  document.getElementById('picksStocks').innerHTML = picksData.stocks.map(s => renderPickCard(s)).join('');
+
+  // ETF picks
+  document.getElementById('picksETFs').innerHTML = picksData.etfs.map(e => renderPickCard(e)).join('');
+
+  // Strategy
+  document.getElementById('picksStrategyBody').innerHTML = picksData.strategy.map(r => `
+    <tr>
+      <td>${r.type}</td>
+      <td>${r.growth}</td>
+      <td>${r.defense}</td>
+      <td>${r.core}</td>
+      <td>${r.theme}</td>
+      <td>${r.cash}</td>
+    </tr>
+  `).join('');
+
+  // Update note
+  document.getElementById('picksUpdateNote').textContent =
+    '推荐基于实时行情数据多维度评分自动生成，仅供参考，不构成投资建议。每日 6:15 AM 自动刷新。';
+}
+
+function renderPickCard(item) {
+  return `
+    <div class="pick-card">
+      <div class="pick-card-header">
+        <div>
+          <div class="pick-card-name">${item.name}</div>
+          <div class="pick-card-code">${item.code}</div>
+        </div>
+        <span class="pick-tag">${item.tag}</span>
+      </div>
+      <div class="pick-price-row">
+        <span class="pick-price">${item.price}</span>
+        <span class="pick-change ${item.changeCls}">${item.change}</span>
+      </div>
+      <div class="pick-metrics">
+        <div class="pick-metric">
+          <div class="pick-metric-label">PE</div>
+          <div class="pick-metric-value">${item.pe}</div>
+        </div>
+        <div class="pick-metric">
+          <div class="pick-metric-label">52周位置</div>
+          <div class="pick-metric-value">${item.pos52w}</div>
+        </div>
+        <div class="pick-metric">
+          <div class="pick-metric-label">5日</div>
+          <div class="pick-metric-value ${item.chg5d.startsWith('+') ? 'up' : 'down'}">${item.chg5d}</div>
+        </div>
+        <div class="pick-metric">
+          <div class="pick-metric-label">YTD</div>
+          <div class="pick-metric-value ${item.chgYtd.startsWith('+') ? 'up' : 'down'}">${item.chgYtd}</div>
+        </div>
+      </div>
+      <div class="pick-reason">${item.reason}</div>
+      <div class="pick-risk"><span class="pick-risk-label">风险</span>${item.risk}</div>
+    </div>
+  `;
+}
+
+// ========== Knowledge Base ==========
+const KB_NOTES_KEY = 'kb_notes';
+const KB_CATS_KEY = 'kb_categories';
+const KB_ACTIVE_CAT_KEY = 'kb_active_category';
+let kbEditingId = null;
+let kbDetailViewingId = null;
+
+function getKBCategories() {
+  try {
+    const cats = JSON.parse(localStorage.getItem(KB_CATS_KEY) || 'null');
+    if (cats && cats.length > 0) return cats;
+  } catch {}
+  // Default categories
+  return ['黄金投资', '美股策略', 'ETF知识', '技术指标', '市场术语', '交易心得'];
+}
+
+function saveKBCategories(cats) {
+  localStorage.setItem(KB_CATS_KEY, JSON.stringify(cats));
+}
+
+function getKBNotes() {
+  try { return JSON.parse(localStorage.getItem(KB_NOTES_KEY) || '[]'); }
+  catch { return []; }
+}
+
+function saveKBNotes(notes) {
+  localStorage.setItem(KB_NOTES_KEY, JSON.stringify(notes));
+}
+
+function getActiveCategory() {
+  return localStorage.getItem(KB_ACTIVE_CAT_KEY) || 'all';
+}
+
+function setActiveCategory(cat) {
+  localStorage.setItem(KB_ACTIVE_CAT_KEY, cat);
+}
+
+function addCategory() {
+  const input = document.getElementById('kbNewCatInput');
+  const name = input.value.trim();
+  if (!name) return;
+  const cats = getKBCategories();
+  if (!cats.includes(name)) {
+    cats.push(name);
+    saveKBCategories(cats);
+    renderCategories();
+  }
+  input.value = '';
+}
+
+function renderCategories() {
+  const cats = getKBCategories();
+  const notes = getKBNotes();
+  const active = getActiveCategory();
+  const allCount = notes.length;
+
+  let html = `<div class="kb-cat-item ${active === 'all' ? 'active' : ''}" onclick="selectCategory('all')">
+    <span>全部</span>
+    <span class="cat-count">${allCount}</span>
+  </div>`;
+
+  cats.forEach(cat => {
+    const count = notes.filter(n => n.category === cat).length;
+    html += `<div class="kb-cat-item ${active === cat ? 'active' : ''}" onclick="selectCategory('${cat.replace(/'/g, "\\'")}')">
+      <span>${cat}</span>
+      <span class="cat-count">${count}</span>
+    </div>`;
+  });
+
+  document.getElementById('kbCategoryList').innerHTML = html;
+}
+
+function selectCategory(cat) {
+  setActiveCategory(cat);
+  renderCategories();
+  renderKBCards();
+}
+
+function renderKBCards() {
+  const notes = getKBNotes();
+  const active = getActiveCategory();
+  const searchQ = (document.getElementById('kbSearch')?.value || '').trim().toUpperCase();
+
+  let filtered = notes;
+  if (active !== 'all') {
+    filtered = filtered.filter(n => n.category === active);
+  }
+  if (searchQ) {
+    filtered = filtered.filter(n =>
+      n.title.toUpperCase().includes(searchQ) ||
+      n.content.toUpperCase().includes(searchQ)
+    );
+  }
+
+  // Sort by updatedAt desc
+  filtered.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  const container = document.getElementById('kbCards');
+  const empty = document.getElementById('kbEmpty');
+
+  if (filtered.length === 0) {
+    container.innerHTML = '';
+    empty.style.display = 'block';
+    if (searchQ) {
+      empty.querySelector('div:last-child').textContent = '未找到匹配的笔记';
+    } else if (active !== 'all') {
+      empty.querySelector('div:last-child').textContent = `「${active}」分类下暂无笔记`;
+    } else {
+      empty.querySelector('div:last-child').textContent = '知识库为空，点击右上角「新建笔记」开始积累';
+    }
+    return;
+  }
+  empty.style.display = 'none';
+
+  container.innerHTML = filtered.map(n => {
+    const preview = (n.content || '').substring(0, 200);
+    const date = new Date(n.updatedAt || n.createdAt);
+    const dateStr = `${date.getMonth()+1}/${date.getDate()} ${date.getHours().toString().padStart(2,'0')}:${date.getMinutes().toString().padStart(2,'0')}`;
+    return `
+      <div class="kb-card" onclick="openDetail('${n.id}')">
+        <div class="kb-card-actions">
+          <button onclick="event.stopPropagation();editNote('${n.id}')" title="编辑">✎</button>
+          <button class="del-btn" onclick="event.stopPropagation();deleteNote('${n.id}')" title="删除">×</button>
+        </div>
+        <span class="kb-card-cat">${n.category}</span>
+        <div class="kb-card-title">${escapeHtml(n.title)}</div>
+        <div class="kb-card-preview">${escapeHtml(preview)}</div>
+        <div class="kb-card-meta">
+          <span>${dateStr}</span>
+          <span>${n.content.length} 字</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderKnowledgeBase() {
+  renderCategories();
+  renderKBCards();
+}
+
+// ========== Editor (inline) ==========
+function showEditorView() {
+  document.getElementById('kbListView').style.display = 'none';
+  document.getElementById('kbDetailView').style.display = 'none';
+  document.getElementById('kbEditorView').style.display = 'block';
+  document.querySelector('.kb-sidebar').style.display = 'none';
+}
+
+function openEditor() {
+  kbEditingId = null;
+  document.getElementById('kbEditorTitle').textContent = '新建笔记';
+  document.getElementById('kbEditTitle').value = '';
+  document.getElementById('kbEditContent').value = '';
+
+  // Populate categories
+  const cats = getKBCategories();
+  const select = document.getElementById('kbEditCategory');
+  select.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  const active = getActiveCategory();
+  if (active !== 'all' && cats.includes(active)) {
+    select.value = active;
+  }
+
+  showEditorView();
+  setTimeout(() => document.getElementById('kbEditTitle').focus(), 100);
+}
+
+function closeEditor() {
+  document.getElementById('kbEditorView').style.display = 'none';
+  document.getElementById('kbListView').style.display = 'block';
+  document.querySelector('.kb-sidebar').style.display = '';
+  kbEditingId = null;
+  renderKnowledgeBase();
+}
+
+function saveNote() {
+  const title = document.getElementById('kbEditTitle').value.trim();
+  const content = document.getElementById('kbEditContent').value.trim();
+  const category = document.getElementById('kbEditCategory').value;
+
+  if (!title) {
+    document.getElementById('kbEditTitle').focus();
+    return;
+  }
+  if (!content) {
+    document.getElementById('kbEditContent').focus();
+    return;
+  }
+
+  const notes = getKBNotes();
+  const now = Date.now();
+
+  if (kbEditingId) {
+    const idx = notes.findIndex(n => n.id === kbEditingId);
+    if (idx >= 0) {
+      notes[idx].title = title;
+      notes[idx].content = content;
+      notes[idx].category = category;
+      notes[idx].updatedAt = now;
+    }
+  } else {
+    notes.push({
+      id: 'kb_' + now + '_' + Math.random().toString(36).slice(2, 8),
+      title,
+      content,
+      category,
+      createdAt: now,
+      updatedAt: now
+    });
+  }
+
+  saveKBNotes(notes);
+  kbEditingId = null;
+  document.getElementById('kbEditorView').style.display = 'none';
+  document.getElementById('kbListView').style.display = 'block';
+  document.querySelector('.kb-sidebar').style.display = '';
+  renderKnowledgeBase();
+}
+
+function editNote(id) {
+  const notes = getKBNotes();
+  const note = notes.find(n => n.id === id);
+  if (!note) return;
+
+  kbEditingId = id;
+  document.getElementById('kbEditorTitle').textContent = '编辑笔记';
+  document.getElementById('kbEditTitle').value = note.title;
+  document.getElementById('kbEditContent').value = note.content;
+
+  const cats = getKBCategories();
+  const select = document.getElementById('kbEditCategory');
+  select.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  if (cats.includes(note.category)) {
+    select.value = note.category;
+  }
+
+  showEditorView();
+  setTimeout(() => document.getElementById('kbEditTitle').focus(), 100);
+}
+
+function deleteNote(id) {
+  if (!confirm('确定删除这条笔记？')) return;
+  let notes = getKBNotes();
+  notes = notes.filter(n => n.id !== id);
+  saveKBNotes(notes);
+  renderKnowledgeBase();
+}
+
+// ========== Detail View (inline) ==========
+function openDetail(id) {
+  const notes = getKBNotes();
+  const note = notes.find(n => n.id === id);
+  if (!note) return;
+
+  kbDetailViewingId = id;
+  document.getElementById('kbDetailCat').textContent = note.category;
+  document.getElementById('kbDetailTitle').textContent = note.title;
+  const date = new Date(note.updatedAt || note.createdAt);
+  const dateStr = `${date.getFullYear()}-${(date.getMonth()+1).toString().padStart(2,'0')}-${date.getDate().toString().padStart(2,'0')} ${date.getHours().toString().padStart(2,'0')}:${date.getMinutes().toString().padStart(2,'0')}`;
+  document.getElementById('kbDetailDate').textContent = `更新于 ${dateStr}`;
+  document.getElementById('kbDetailContent').innerHTML = renderMarkdown(note.content);
+
+  document.getElementById('kbListView').style.display = 'none';
+  document.getElementById('kbDetailView').style.display = 'block';
+  document.querySelector('.kb-sidebar').style.display = 'none';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function closeDetail() {
+  document.getElementById('kbDetailView').style.display = 'none';
+  document.getElementById('kbListView').style.display = 'block';
+  document.querySelector('.kb-sidebar').style.display = '';
+  kbDetailViewingId = null;
+}
+
+function deleteCurrentNote() {
+  if (!kbDetailViewingId) return;
+  if (!confirm('确定删除这条笔记？')) return;
+  let notes = getKBNotes();
+  notes = notes.filter(n => n.id !== kbDetailViewingId);
+  saveKBNotes(notes);
+  closeDetail();
+  renderKnowledgeBase();
+}
+
+function editCurrentNote() {
+  if (!kbDetailViewingId) return;
+  const id = kbDetailViewingId;
+  kbDetailViewingId = null;
+  editNote(id);
+}
+
+// ========== Markdown Renderer (lightweight) ==========
+function renderMarkdown(text) {
+  if (!text) return '';
+  let html = escapeHtml(text);
+  // Code blocks ```
+  html = html.replace(/```([\s\S]*?)```/g, (m, p1) => `<pre style="background:rgba(255,255,255,0.06);padding:14px;border-radius:10px;overflow-x:auto;font-size:13px;"><code>${p1.trim()}</code></pre>`);
+  // Inline code
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  // Headers
+  html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+  html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+  html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+  // Bold
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  // Italic
+  html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  // Links
+  html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:var(--blue);">$1</a>');
+  // Lists
+  html = html.replace(/^[\-\*] (.+)$/gm, '<li>$1</li>');
+  html = html.replace(/(<li>[\s\S]*?<\/li>)/g, '<ul>$1</ul>');
+  html = html.replace(/<\/ul>\s*<ul>/g, '');
+  // Line breaks
+  html = html.replace(/\n/g, '<br>');
+  // Clean up extra br around block elements
+  html = html.replace(/<br>(<(h[123]|ul|pre))/g, '$1');
+  html = html.replace(/(<\/(h[123]|ul|pre)>)<br>/g, '$1');
+  return html;
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ========== KB Search ==========
+document.getElementById('kbSearch').addEventListener('input', () => renderKBCards());
+
+// ========== KB Keyboard Shortcuts ==========
+document.addEventListener('keydown', e => {
+  // Escape: close editor or detail view
+  if (e.key === 'Escape') {
+    if (document.getElementById('kbEditorView').style.display !== 'none') {
+      closeEditor();
+    } else if (kbDetailViewingId) {
+      closeDetail();
+    }
+  }
+  // Cmd/Ctrl+Enter: save note when in editor
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    if (document.getElementById('kbEditorView').style.display !== 'none') saveNote();
+  }
+});
+
+// ========== Seed Default Notes (first visit) ==========
+function seedDefaultNotes() {
+  const existing = getKBNotes();
+  if (existing.length > 0) return;
+
+  const now = Date.now();
+  const defaults = [
+    {
+      id: 'kb_seed_1',
+      title: '黄金投资核心逻辑',
+      category: '黄金投资',
+      content: '## 黄金定价框架\n\n黄金价格受三大核心因素驱动：\n\n1. **实际利率**：黄金与实际利率负相关，TIPS收益率是最直接参考指标\n2. **美元指数（DXY）**：黄金以美元计价，美元走强压制金价\n3. **避险情绪**：地缘冲突、衰退预期推动资金流入黄金\n\n## 关键监控指标\n\n- `TIPS 10Y` 实际收益率\n- `DXY` 美元指数\n- `COMEX持仓` 黄金期货净多头\n- `SPDR GLD` 黄金ETF持仓量\n- 各国央行购金数据\n\n## 日常盯盘要点\n\n- 伦敦定盘价（AM 10:30 / PM 15:00 GMT）\n- COMEX黄金期货 `GC` 合约活跃度\n- 上海金交所 `Au9999` 溢价变化',
+      createdAt: now - 86400000 * 3,
+      updatedAt: now - 86400000 * 3
+    },
+    {
+      id: 'kb_seed_2',
+      title: '标普500 vs 纳斯达克100 区别',
+      category: 'ETF知识',
+      content: '## 标普500（S&P 500）\n\n- 覆盖美股500家大型公司\n- 行业分散：科技、金融、医疗、消费均衡\n- 代表美股大盘整体走势\n- 对应ETF：`SPY`、`VOO`\n\n## 纳斯达克100（Nasdaq 100）\n\n- 纳斯达克交易所前100大非金融公司\n- 科技股权重高（约50%+）\n- 波动性大于标普500\n- 对应ETF：`QQQ`\n\n## 选择建议\n\n| 维度 | 标普500 | 纳斯达克100 |\n|------|---------|-------------|\n| 风险 | 较低 | 较高 |\n| 科技暴露 | 适中 | 很高 |\n| 长期收益 | 稳健 | 弹性大 |\n\n**配置思路**：核心仓位用SPY/VOO，卫星仓位用QQQ增强收益。',
+      createdAt: now - 86400000 * 2,
+      updatedAt: now - 86400000 * 2
+    },
+    {
+      id: 'kb_seed_3',
+      title: '常用技术指标速查',
+      category: '技术指标',
+      content: '## 趋势指标\n\n- **MA（均线）**：20日/50日/200日，金叉死叉\n- **MACD**：快慢线交叉 + 柱状图动能\n- **布林带**：20日均线 ± 2倍标准差\n\n## 动量指标\n\n- **RSI**：>70 超买，<30 超卖\n- **KDJ**：J值敏感，金叉看涨\n\n## 成交量\n\n- **OBV**：量价配合验证趋势\n- **换手率**：异常放量是变盘信号\n\n## 盯盘检查清单\n\n1. 大趋势方向（MA200）\n2. 近期动能（MACD/RSI）\n3. 支撑阻力位（前高前低）\n4. 成交量确认',
+      createdAt: now - 86400000,
+      updatedAt: now - 86400000
+    }
+  ];
+
+  saveKBNotes(defaults);
+}
+
+// ========== Seed: Entry Timing Note ==========
+function ensureEntryTimingNote() {
+  const notes = getKBNotes();
+  if (notes.some(n => n.id === 'kb_seed_4')) return;
+
+  const now = Date.now();
+  notes.push({
+    id: 'kb_seed_4',
+    title: '如何判断股票/ETF的合适入手时机',
+    category: '美股策略',
+    content: `## 一、大环境判断（自上而下）
+
+**1. 宏观周期定位**
+- **利率周期**：降息周期初期利好成长股（QQQ），加息末期利好价值股（SPY）
+- **经济周期**：衰退期看防御（公用事业/医疗ETF），复苏期看周期（金融/工业），过热期看商品（黄金/能源）
+- **通胀趋势**：CPI连续回落 → 实际利率改善 → 利好黄金和成长股
+
+**2. 市场情绪温度计**
+- **VIX恐慌指数**：>30 市场恐慌（往往是底部区域），<12 过度乐观（需警惕）
+- **市场宽度**：上涨股票数 / 下跌股票数，若指数涨但宽度收窄 → 隐患
+- **资金流向**：观察ETF净流入/流出，连续大额净流入说明机构在建仓
+
+## 二、个股/ETF 技术面判断
+
+**1. 趋势确认**
+- **MA200**：价格在200日均线上方 = 多头趋势，下方 = 空头趋势
+- **均线排列**：MA20 > MA50 > MA200 → 多头排列，顺势而为
+- **回踩均线**：价格回踩 MA50 或 MA200 后企稳 → 较好的入手点
+
+**2. 动量信号**
+- **RSI**：回落到 30-40 区间后开始拐头向上 → 超卖反弹信号
+- **MACD金叉**：快线从下方上穿慢线 + 柱状图由负转正
+- **成交量确认**：放量上涨缩量回调 = 健康趋势
+
+**3. 关键价位**
+- **支撑位**：前低点、整数关口、缺口下沿
+- **阻力位**：前高点、缺口上沿、52周高点
+- **入手策略**：在支撑位附近分批买入，突破阻力位后加仓
+
+## 三、估值面判断
+
+**1. 估值指标**
+- **PE（市盈率）**：低于历史25%分位 = 偏低估
+- **PB（市净率）**：适用于金融/周期股
+- **PS（市销率）**：适用于高增长尚未盈利的公司
+- **PEG**：PE / 盈利增速，<1 为合理偏低
+
+**2. ETF 特有指标**
+- **折溢价率**：ETF价格 vs 净值（IOPV），大幅溢价时不买
+- **跟踪误差**：ETF收益 vs 指数收益的偏离
+- **规模与流动性**：规模>1亿、日均成交>100万股更安全
+
+## 四、实操买入策略
+
+**1. 分批建仓（推荐）**
+- 将总仓位分为3-4份
+- 第1份：技术面出现买入信号时
+- 第2份：回踩确认支撑后
+- 第3份：突破阻力位加仓
+- 每次间隔至少1-2周，避免一次性抄在半山腰
+
+**2. 定投策略（ETF首选）**
+- 每月固定金额买入 SPY/QQQ/VOO
+- 市场大跌时加倍买入
+- 适合无法判断时机的长期投资者
+
+**3. 止损纪律**
+- 设定止损线（如-8%或跌破关键支撑）
+- 入手前就想好退出条件，不要事后补设
+
+## 五、不同场景的入手时机
+
+| 场景 | 信号 | 操作 |
+|------|------|------|
+| 大跌后抄底 | VIX>30 + RSI<30 + 放量止跌 | 分批建仓，第1笔试探 |
+| 趋势中加仓 | 回踩MA50企稳 + 缩量 | 回踩不破即买 |
+| 突破买入 | 放量突破前高/阻力位 | 突破确认后追入 |
+| 估值低估 | PE低于历史25%分位 + 基本面无恶化 | 定投加码 |
+| 避险配置 | 降息预期+地缘风险上升 | 增持黄金ETF（GLD） |
+
+## 六、入手前检查清单
+
+1. ☐ 大趋势方向（MA200上方？）
+2. ☐ 近期动量（MACD/RSI是否 favorable？）
+3. ☐ 估值水平（PE处于历史什么分位？）
+4. ☐ 市场情绪（VIX高低？资金流向？）
+5. ☐ 支撑阻力位清晰吗？
+6. ☐ 分批计划想好了吗？
+7. ☐ 止损线设好了吗？
+
+> **核心原则**：不追求买在最低点，追求买在胜率高的位置。分批+纪律 > 择时精准。`,
+    createdAt: now,
+    updatedAt: now
+  });
+  saveKBNotes(notes);
+}
+
+// Init knowledge base
+seedDefaultNotes();
+ensureEntryTimingNote();
+</script>
+</body>
+</html>
